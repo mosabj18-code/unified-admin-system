@@ -32,7 +32,7 @@ const nav = await p.evaluate(() => {
 ok(nav.exists && /إدارة المركبات/.test(nav.label), 'عنصر «إدارة المركبات» في القائمة الجانبية');
 ok(nav.svg, 'الأيقونة SVG مسطّحة (ليست صورة ثلاثية الأبعاد)');
 ok(nav.w && nav.ow && Math.abs(nav.w - nav.ow) < 1, `مقاس الأيقونة مطابق للأقسام الأخرى (${nav.w} / ${nav.ow})`);
-ok(await p.evaluate(() => document.querySelectorAll('#sbNav .nav-item svg.i3d-flat').length === 1), 'باقي أيقونات القائمة لم تتغيّر');
+ok(await p.evaluate(() => [...document.querySelectorAll('#sbNav .nav-item')].filter(n => n.querySelector('svg.i3d-flat')).map(n => n.dataset.page).sort().join() === 'guns,vehicles'), 'باقي أيقونات القائمة لم تتغيّر (المسطّحة للمركبات والبنادق فقط)');
 
 // ٢. الدخول للوحدة: لوحة التحكم بأصفار حقيقية وحالة فارغة
 await p.evaluate(() => App.switchModule('vehicles')); await p.waitForTimeout(500);

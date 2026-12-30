@@ -1,0 +1,73 @@
+/* ================= وحدة: إدارة البنادق (#page-guns) ================= */
+#page-guns .mk-head .tile .i3d-flat{--s:44px}
+#page-guns .gn-kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+#page-guns .gn-kpis .mk-kpi{cursor:pointer;transition:transform .15s,box-shadow .2s}
+#page-guns .gn-kpis .mk-kpi:active{transform:scale(.97)}
+
+#page-guns .gn-toolbar>.mk-inp[type=search]{flex:3 1 240px}
+#page-guns .gn-toolbar>.mk-inp[type=date]{flex:1 1 140px}
+#page-guns .gn-check,.gn-check{display:flex;align-items:center;gap:7px;font-size:13.5px;color:var(--muted);height:42px;padding:0 6px;white-space:nowrap}
+#page-guns .gn-check input{width:17px;height:17px;accent-color:var(--accent)}
+.gn-check[hidden]{display:none!important}
+
+#page-guns .gn-table tbody tr{cursor:pointer}
+#page-guns .gn-table tr.gn-arch td{opacity:.6}
+#page-guns .gn-table tr.row-new td{animation:eqFlash 1.6s ease-out}
+#page-guns .gn-table tr.tot td{font-weight:800;background:var(--card-2)}
+#page-guns .gn-rep-table tbody tr{cursor:default}
+#page-guns .gn-rep-table td{white-space:normal;min-width:80px}
+#page-guns .gn-sub{display:block;font-size:12px;color:var(--muted)}
+#page-guns .gn-notes-cell{white-space:normal;min-width:160px;max-width:280px;font-size:13px}
+
+/* الصورة */
+.gn-photo{position:relative;width:84px;height:84px;border-radius:14px;overflow:hidden;flex:none;display:inline-grid;place-items:center;background:var(--accent-soft);vertical-align:middle}
+.gn-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gn-photo:not(.none) .i3d-flat{display:none}
+.gn-photo .i3d-flat .f{fill:var(--card)}
+.gn-photo.sm{width:44px;height:44px;border-radius:10px}
+.gn-photo.big{width:132px;height:132px;border-radius:18px}
+.gn-form-photo{display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.gn-photo-btns{display:flex;gap:8px;flex-wrap:wrap}
+
+/* لوحة الإحصائيات */
+#page-guns .gn-mini{display:flex;flex-direction:column;gap:4px}
+#page-guns .gn-mini-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;flex-wrap:wrap;font-size:14px}
+#page-guns .gn-mini-row:nth-child(odd){background:var(--card-2)}
+#page-guns .gn-mini-row .muted{margin-inline-start:auto;font-size:12.5px}
+.gn-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:30px 16px}
+.gn-empty b{font-family:var(--f-display);font-size:16px}
+.gn-empty p{font-size:13.5px;color:var(--muted);max-width:380px}
+.gn-empty .btn{margin-top:6px}
+
+/* النماذج والتفاصيل (تظهر في الأوراق خارج الصفحة) */
+.overlay .mk-grid .wide2{grid-column:span 2}
+.gn-hint{margin-top:12px;padding:9px 13px;border-radius:12px;background:var(--info-bg);color:var(--info-text);font-size:13.5px;line-height:1.7}
+.gn-hint[hidden]{display:none!important}
+.gn-det-head{display:flex;align-items:center;gap:16px;margin-bottom:14px;text-align:start}
+.gn-det-head .grow{flex:1;min-width:0}
+.gn-det-head h3{font-family:var(--f-display);font-size:22px;text-align:start!important}
+.gn-det-head p{color:var(--muted);font-size:14px}
+.gn-badges{display:flex;gap:6px;margin-top:6px}
+.gn-detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px;margin-bottom:10px;text-align:start}
+.gn-detail small{display:block;font-size:12.5px;color:var(--muted)}
+.gn-detail b{font-size:14.5px}
+.gn-notes{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--card-2);text-align:start}
+.gn-notes small{color:var(--muted);font-size:12.5px;display:block}
+.gn-notes p{white-space:pre-wrap;font-size:14px}
+.gn-log{margin-top:12px;text-align:start;font-size:13px}
+.gn-log summary{cursor:pointer;color:var(--accent-text);font-weight:600;padding:6px 0}
+.gn-log ol{margin:6px 0 0;padding-inline-start:20px;display:flex;flex-direction:column;gap:4px;color:var(--muted)}
+
+/* التقارير */
+#page-guns .gn-rep-form{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+#page-guns .gn-rep-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
+#page-guns .gn-rep-head h3{font-family:var(--f-display);font-size:18px}
+#page-guns .gn-rep-head p{font-size:13px}
+#page-guns .gn-rep-head .row{display:flex;gap:8px}
+
+/* الجوال */
+html[data-layout="mobile"] #page-guns .gn-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-layout="mobile"] .overlay .mk-grid .wide2{grid-column:1/-1}
+html[data-layout="mobile"] .gn-det-head .gn-photo.big{width:96px;height:96px}
+.overlay .actions.gn-actions{flex-wrap:wrap}
+.overlay .actions.gn-actions .btn{flex:1 1 auto;min-width:88px}
