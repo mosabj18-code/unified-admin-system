@@ -1,8 +1,8 @@
 {
   "name": "unified-admin-system",
-  "version": "2.19.1",
+  "version": "2.20.0",
   "private": true,
-  "description": "النظام الإداري الموحّد — تطبيق PWA أوفلاين يجمع ثماني وحدات إدارية",
+  "description": "النظام الإداري الموحّد — تطبيق PWA أوفلاين يجمع تسع وحدات إدارية",
   "scripts": {
     "build": "python3 build.py $npm_config_v",
     "serve": "python3 -m http.server 8765",

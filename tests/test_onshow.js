@@ -13,7 +13,7 @@ await p.evaluate(() => { localStorage.setItem('unified_settings', JSON.stringify
 await p.reload(); await p.waitForTimeout(1500);
 await p.evaluate(() => document.querySelectorAll('.overlay').forEach(e => e.remove()));
 
-const MODS = { equipment:'EQ', payroll:'PR', wared:'WR', fuel:'FU', inventory:'INV', cleaning:'CL', custody:'CU', vehicles:'VH' };
+const MODS = { equipment:'EQ', payroll:'PR', wared:'WR', fuel:'FU', inventory:'INV', cleaning:'CL', custody:'CU', vehicles:'VH', guns:'GN' };
 // عدّاد لكل onShow
 await p.evaluate(mods => {
   window.__shown = {};
