@@ -64,12 +64,17 @@ await addGun({ number:'ak ١٠٠١', type:'pistol' });
 ok((await G()).length === 1 && await p.evaluate(() => document.querySelector('.overlay #gn-f-number').classList.contains('invalid')), 'رقم مكرر (بأرقام عربية ومسافة) مرفوض');
 await clean();
 // حامل بدون اختيار الحالة ← «مسلّمة» تلقائياً
-await addGun({ number:'P-2002', type:'pistol', holder:'أحمد محمود', rounds:'12' });
+await addGun({ number:'P-2002', type:'pistol', holder:'أحمد محمود', htitle:'رقيب مناوب', country:'النمسا', rounds:'12' });
 await clean();
+// مضافة ومسلّمة لحاملها ← تسليم تلقائي في السجل
+let o0 = await O();
+ok(o0.length === 1 && o0[0].kind === 'issue' && o0[0].to === 'أحمد محمود' && o0[0].toTitle === 'رقيب مناوب' && o0[0].auto && o0[0].rounds === 12, 'إضافة بندقية مسلّمة تسجّل تسليمها تلقائياً في السجل');
 await addGun({ number:'AK-1003', type:'kalash', rounds:'0', status:'out', notes:'تالفة' });
 await clean();
 g = await G();
 ok(g[1].status === 'issued' && g[1].holder === 'أحمد محمود', 'إدخال اسم الحامل يجعلها «مسلّمة لحاملها»');
+ok(g[1].holderTitle === 'رقيب مناوب' && g[1].country === 'النمسا', 'حفظ المسمى الوظيفي وبلد الصنع');
+ok((await O()).length === 1, 'البندقية المضافة في المخزن لا تُنشئ عملية');
 ok(g[2].status === 'out', 'حالة «خارج الخدمة»');
 
 // ٤. الجدول والبحث والتصفية
@@ -81,6 +86,8 @@ const rows = async q => { await p.fill('#gn-q', q); await p.waitForTimeout(100);
 ok(await rows('1001') === 1, 'البحث برقم البندقية');
 ok(await rows('أحمد') === 1, 'البحث باسم الحامل');
 ok(await rows('مسدس') === 1, 'البحث بنوع البندقية');
+ok(await rows('رقيب') === 1, 'البحث بالمسمى الوظيفي');
+ok(/رقيب مناوب/.test(await p.textContent('#gn-body')) && /النمسا/.test(await p.textContent('#gn-body')), 'الجدول يعرض المسمى الوظيفي وبلد الصنع');
 await rows('');
 await p.selectOption('#gn-f-status', 'store'); await p.waitForTimeout(100);
 ok(await p.locator('#gn-body tr[onclick]').count() === 1, 'تصفية حسب حالة العهدة');
@@ -96,24 +103,26 @@ await p.evaluate(id => GN.openOpForm(id, 'issue'), id1); await p.waitForTimeout(
 ok(await p.inputValue('.overlay #gn-o-from') === 'أمين المخزن' && await p.inputValue('.overlay #gn-o-rounds') === '30', 'التسليم يعبّي المسلِّم والطلقات الحالية تلقائياً');
 await p.locator('.overlay [data-save]').click(); await p.waitForTimeout(150);
 ok(await p.evaluate(() => document.querySelector('.overlay #gn-o-to').classList.contains('invalid')), 'اسم المستلم إلزامي');
-await p.fill('.overlay #gn-o-to', 'خالد يوسف'); await p.fill('.overlay #gn-o-rounds', '28'); await p.fill('.overlay #gn-o-notes', 'مناوبة ليلية');
+ok(await p.isVisible('.overlay #gn-o-title'), 'نموذج التسليم فيه المسمى الوظيفي للمستلم');
+await p.fill('.overlay #gn-o-to', 'خالد يوسف'); await p.fill('.overlay #gn-o-title', 'حارس'); await p.fill('.overlay #gn-o-rounds', '28'); await p.fill('.overlay #gn-o-notes', 'مناوبة ليلية');
 await p.fill('.overlay #gn-o-at', '2026-12-29T08:15'); await p.waitForTimeout(80);
 ok(/٣٠ ← ٢٨/.test(await p.textContent('.overlay #gn-o-hint')), 'التلميح يعرض تغيّر الطلقات ٣٠ ← ٢٨');
 await p.screenshot({ path:SHOT('guns_issue_mobile.png') });
 await p.locator('.overlay [data-save]').click(); await p.waitForTimeout(350);
-g = await G(); let o = await O();
-ok(g[0].status === 'issued' && g[0].holder === 'خالد يوسف' && g[0].rounds === 28, 'بعد التسليم: مسلّمة لخالد يوسف بـ٢٨ طلقة');
-ok(o.length === 1 && o[0].kind === 'issue' && o[0].from === 'أمين المخزن' && o[0].to === 'خالد يوسف' && o[0].at === '2026-12-29T08:15' && o[0].rounds === 28 && o[0].prevRounds === 30 && o[0].notes === 'مناوبة ليلية' && o[0].by === 'أمين المخزن', 'العملية محفوظة بكل حقولها التسعة');
+g = await G(); let o = (await O()).filter(x => x.gunId === id1);
+ok(g[0].status === 'issued' && g[0].holder === 'خالد يوسف' && g[0].holderTitle === 'حارس' && g[0].rounds === 28, 'بعد التسليم: مسلّمة لخالد يوسف (حارس) بـ٢٨ طلقة');
+ok(o.length === 1 && o[0].kind === 'issue' && o[0].toTitle === 'حارس' && o[0].from === 'أمين المخزن' && o[0].to === 'خالد يوسف' && o[0].at === '2026-12-29T08:15' && o[0].rounds === 28 && o[0].prevRounds === 30 && o[0].notes === 'مناوبة ليلية' && o[0].by === 'أمين المخزن', 'العملية محفوظة بكل حقولها التسعة');
 ok(o[0].gSnap.number === 'AK-1001' && o[0].gSnap.type === 'kalash', 'العملية تحفظ رقم البندقية ونوعها وقتها');
 await clean();
 
 // ٦. استلام: من الحامل إلى المخزن
 await p.evaluate(id => GN.openOpForm(id, 'receive'), id1); await p.waitForTimeout(300);
+ok(!(await p.isVisible('.overlay #gn-o-title')), 'نموذج الاستلام بلا مسمى وظيفي');
 ok(await p.inputValue('.overlay #gn-o-from') === 'خالد يوسف', 'الاستلام يعبّي المسلِّم = الحامل الحالي');
 await p.fill('.overlay #gn-o-rounds', '28'); await p.fill('.overlay #gn-o-at', '2026-12-30T07:40');
 await p.locator('.overlay [data-save]').click(); await p.waitForTimeout(350);
-g = await G(); o = await O();
-ok(g[0].status === 'store' && !g[0].holder && o.length === 2 && o[1].kind === 'receive', 'بعد الاستلام: في المخزن وعمليتان بالسجل');
+g = await G(); o = (await O()).filter(x => x.gunId === id1);
+ok(g[0].status === 'store' && !g[0].holder && !g[0].holderTitle && o.length === 2 && o[1].kind === 'receive', 'بعد الاستلام: في المخزن بلا حامل ولا مسمى، وعمليتان للبندقية');
 await clean();
 // لا استلام لبندقية في المخزن
 await p.evaluate(() => GN.openOpForm(null, 'receive')); await p.waitForTimeout(250);
@@ -123,11 +132,11 @@ await clean();
 // ٧. سجل التسليم والاستلام: البحث والتصفية وتاريخ الحركة
 await p.evaluate(() => GN.showView('ops')); await p.waitForTimeout(150);
 const orows = () => p.locator('#gn-obody tr[onclick]').count();
-ok(await orows() === 2, 'السجل يعرض العمليتين');
-await p.selectOption('#gn-of-kind', 'issue'); await p.waitForTimeout(80); ok(await orows() === 1, 'تصفية السجل بنوع العملية');
+ok(await orows() === 3, 'السجل يعرض العمليات الثلاث (منها التسليم التلقائي)');
+await p.selectOption('#gn-of-kind', 'issue'); await p.waitForTimeout(80); ok(await orows() === 2, 'تصفية السجل بنوع العملية');
 await p.selectOption('#gn-of-kind', ''); await p.fill('#gn-oq', 'مناوبة'); await p.waitForTimeout(80); ok(await orows() === 1, 'البحث في الملاحظات');
 await p.fill('#gn-oq', ''); await p.dispatchEvent('#gn-oq', 'input');
-await p.fill('#gn-of-from', '2026-12-30'); await p.dispatchEvent('#gn-of-from', 'change'); await p.waitForTimeout(80); ok(await orows() === 1, 'تصفية السجل بالتاريخ');
+await p.fill('#gn-of-from', '2026-12-30'); await p.dispatchEvent('#gn-of-from', 'change'); await p.waitForTimeout(80); ok(await orows() === 2, 'تصفية السجل بالتاريخ');
 await p.fill('#gn-of-from', ''); await p.dispatchEvent('#gn-of-from', 'change');
 await p.evaluate(id => GN.openDetails(id), id1); await p.waitForTimeout(300);
 ok(await p.locator('.overlay .gn-table tbody tr').count() === 2, 'تفاصيل البندقية تعرض تاريخ حركتها');
@@ -138,7 +147,7 @@ await clean();
 await p.evaluate(id => GN.openGunForm(id), id1); await p.waitForTimeout(250);
 await p.fill('.overlay #gn-f-number', 'AK-1001-B'); await p.fill('.overlay #gn-f-rounds', '25');
 await p.locator('.overlay [data-save]').click(); await p.waitForTimeout(300); await clean();
-g = await G(); o = await O();
+g = await G(); o = (await O()).filter(x => x.gunId === id1);
 ok(g[0].number === 'AK-1001-B' && /الرقم: AK-1001 ← AK-1001-B/.test(g[0].log.at(-1).text), 'التعديل مسجّل في سجل البندقية');
 ok(o.every(x => x.gSnap.number === 'AK-1001') && o.length === 2, 'العمليات السابقة باقية برقمها وقتها');
 
@@ -162,19 +171,19 @@ await p.evaluate(id => { GN.toggleArchive(id); }, id1); await p.waitForTimeout(2
 ok((await G())[0].archived === false, 'استعادة من الأرشيف');
 await clean();
 await p.evaluate(id => { GN.deleteGun(id); }, id1); await p.waitForTimeout(250);
-ok(/تبقى كلها في السجل/.test(await p.textContent('.overlay')), 'تأكيد الحذف يوضح أن العمليات تبقى');
+ok(/ومعها ٢ عملية تسليم واستلام من السجل/.test(await p.textContent('.overlay')), 'تأكيد الحذف يوضح أن عملياتها تُحذف من السجل');
 await p.locator('.overlay [data-ok]').click(); await p.waitForTimeout(300);
-ok((await G()).length === 2 && (await O()).length === 2, 'الحذف النهائي: البندقية حُذفت والعمليتان باقيتان');
+ok((await G()).length === 2 && (await O()).length === 1 && !(await O()).some(x => x.gunId === id1), 'الحذف النهائي: البندقية وعملياتها حُذفت من السجل');
 await p.evaluate(() => GN.showView('ops')); await p.waitForTimeout(150);
-ok(/محذوفة/.test(await p.textContent('#gn-obody')), 'السجل يعلّم عمليات البندقية المحذوفة');
+ok(!/AK-1001/.test(await p.textContent('#gn-obody')) && await p.locator('#gn-obody tr[onclick]').count() === 1, 'البندقية المحذوفة لا تظهر نهائياً في السجل');
 await p.locator('#toasts button', { hasText:'تراجع' }).first().click(); await p.waitForTimeout(250);
-ok((await G()).length === 3, 'التراجع عن الحذف يعيد البندقية');
+ok((await G()).length === 3 && (await O()).length === 3, 'التراجع عن الحذف يعيد البندقية وعملياتها');
 await clean();
 
 // ١١. الحفظ بعد إعادة التشغيل
 await p.reload(); await p.waitForTimeout(1500); await clean();
 await p.evaluate(() => App.switchModule('guns')); await p.evaluate(() => GN.showView('list')); await p.waitForTimeout(500);
-ok((await G()).length === 3 && (await O()).length === 2, 'البيانات باقية بعد إعادة فتح البرنامج');
+ok((await G()).length === 3 && (await O()).length === 3, 'البيانات باقية بعد إعادة فتح البرنامج');
 ok(await p.evaluate(() => /^blob:/.test(document.querySelector('#gn-body img[data-att]')?.src || '')), 'الصورة باقية ومربوطة بعد إعادة الفتح');
 
 // ١٢. التقارير والطباعة وExcel
@@ -189,7 +198,7 @@ await p.selectOption('#gn-rp-gun', id1); await p.locator('#gn-view-rep button', 
 ok(/حركة البندقية AK-1001-B/.test(await p.textContent('#gn-rp-out')) && await p.evaluate(() => document.querySelectorAll('#gn-rp-out .mk-table-card')[1].querySelectorAll('tbody tr').length) === 2, 'تقرير حركة بندقية محددة');
 await p.selectOption('#gn-rp-kind', 'ops'); await p.selectOption('#gn-rp-gun', ''); await p.fill('#gn-rp-q', '');
 await p.locator('#gn-view-rep button', { hasText:'عرض التقرير' }).click(); await p.waitForTimeout(200);
-ok(/السجل التاريخي/.test(await p.textContent('#gn-rp-out')) && await p.locator('#gn-rp-out tbody tr').count() === 2, 'السجل التاريخي للعمليات');
+ok(/السجل التاريخي/.test(await p.textContent('#gn-rp-out')) && await p.locator('#gn-rp-out tbody tr').count() === 3, 'السجل التاريخي للعمليات');
 let pop = ctx.waitForEvent('page');
 await p.evaluate(() => GN.printCurrentReport());
 let w = await pop; await w.waitForLoadState('domcontentloaded');
@@ -208,7 +217,7 @@ const dl = await p.evaluate(async () => {
   const wb = await XLSX.read(await (await fetch(info.href)).arrayBuffer(), { type:'array' });
   return { name:info.name, sheets:wb.SheetNames, rows:XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[1]], { header:1 }).length };
 });
-ok(/\.xlsx$/.test(dl.name) && dl.sheets[0] === 'الملخص' && dl.rows === 3, 'تصدير Excel: ملخص + العمليات (' + dl.name + ')');
+ok(/\.xlsx$/.test(dl.name) && dl.sheets[0] === 'الملخص' && dl.rows === 4, 'تصدير Excel: ملخص + العمليات (' + dl.name + ')');
 
 // ١٣. النسخة الاحتياطية تشمل البيانات والصورة، والإعدادات لا تُعدّ سجلات
 const bk = await p.evaluate(async () => {
@@ -218,10 +227,10 @@ const bk = await p.evaluate(async () => {
   URL.createObjectURL = oURL; HTMLAnchorElement.prototype.click = oClick;
   return JSON.parse(r);
 });
-ok(bk.modules.guns && JSON.parse(bk.modules.guns.gun_g).length === 3 && JSON.parse(bk.modules.guns.gun_o).length === 2, 'النسخة الاحتياطية فيها البنادق والعمليات');
+ok(bk.modules.guns && JSON.parse(bk.modules.guns.gun_g).length === 3 && JSON.parse(bk.modules.guns.gun_o).length === 3, 'النسخة الاحتياطية فيها البنادق والعمليات');
 ok(bk.blobs && bk.blobs.guns && Object.keys(bk.blobs.guns.atts).length === 1, 'صورة البندقية داخل النسخة الاحتياطية');
 await p.evaluate(() => App.switchModule('home')); await p.waitForTimeout(300);
-ok(/٥ سجل/.test(await p.evaluate(() => [...document.querySelectorAll('.mod-card')].find(c => c.textContent.includes('إدارة البنادق'))?.textContent || '')), 'بطاقة القسم بالرئيسية: ٥ سجلات (٣ بنادق + عمليتان)');
+ok(/٦ سجل/.test(await p.evaluate(() => [...document.querySelectorAll('.mod-card')].find(c => c.textContent.includes('إدارة البنادق'))?.textContent || '')), 'بطاقة القسم بالرئيسية: ٦ سجلات (٣ بنادق + ٣ عمليات)');
 
 // لقطة كمبيوتر
 await p.setViewportSize({ width:1280, height:860 }); await p.waitForTimeout(300); await clean();

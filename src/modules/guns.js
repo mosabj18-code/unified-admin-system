@@ -152,7 +152,7 @@ function gunMatches(g, f){
   if (f.status && g.status !== f.status) return false;
   if (f.q){
     const t = toEn(f.q).toLowerCase().trim(), n = normNo(f.q);
-    if (!((n && normNo(g.number).includes(n)) || toEn(g.holder).toLowerCase().includes(t) || typeLabel(g.type).includes(f.q.trim()))) return false;
+    if (!((n && normNo(g.number).includes(n)) || [g.holder, g.holderTitle, g.country].some(x => toEn(x).toLowerCase().includes(t)) || typeLabel(g.type).includes(f.q.trim()))) return false;
   }
   return true;
 }
@@ -260,6 +260,7 @@ function render(){
   else if (view === 'ops') renderOps();
   else if (view === 'rep') renderRepView();
 }
+const titleOptions = () => [...new Set([...guns.map(g => g.holderTitle), ...ops.map(o => o.toTitle)].filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('');
 const gunOptions = (sel, all) => guns.filter(g => all || !g.archived || g.id === sel).slice().sort((a, b) => normNo(a.number).localeCompare(normNo(b.number), 'en', { numeric:true }))
   .map(g => `<option value="${g.id}"${g.id === sel ? ' selected' : ''}>${esc(g.number)} — ${esc(typeLabel(g.type))}${g.holder ? ' — ' + esc(g.holder) : ''}${g.archived ? ' (مؤرشفة)' : ''}</option>`).join('');
 const emptyState = (title, msg, btn) => `<div class="gn-empty">${gIco(56)}<b>${title}</b><p>${msg}</p>${btn || ''}</div>`;
@@ -302,7 +303,7 @@ function renderList(){
     return;
   }
   body.innerHTML = list.map(g => `<tr class="${g.id === flashId ? 'row-new' : ''}${g.archived ? ' gn-arch' : ''}" onclick="GN.openDetails('${g.id}')">
-    <td class="num"><b>${ltr(g.number)}</b></td><td>${esc(g.holder) || '<span class="muted">—</span>'}</td><td>${esc(typeLabel(g.type))}</td><td class="num">${num(g.rounds)}</td>
+    <td class="num"><b>${ltr(g.number)}</b></td><td>${esc(g.holder) || '<span class="muted">—</span>'}${g.holder && g.holderTitle ? `<small class="gn-sub">${esc(g.holderTitle)}</small>` : ''}</td><td>${esc(typeLabel(g.type))}${g.country ? `<small class="gn-sub">${esc(g.country)}</small>` : ''}</td><td class="num">${num(g.rounds)}</td>
     <td><span class="gn-photo sm${g.photo ? '' : ' none'}">${g.photo ? `<img data-att="${esc(g.photo.key)}" alt="صورة البندقية ${esc(g.number)}">` : ''}${gIco(22)}</span></td>
     <td>${g.archived ? '<span class="pill">مؤرشفة</span>' : statusPill(g.status)}</td>
     <td><div class="acts" onclick="event.stopPropagation()">
@@ -331,6 +332,8 @@ function openGunForm(id){
       <div class="mk-field"><label for="gn-f-number">رقم البندقية <i>*</i></label><input class="mk-inp num" id="gn-f-number" placeholder="مثال: AK-12345" value="${f('number')}"></div>
       <div class="mk-field"><label for="gn-f-type">نوع البندقية <i>*</i></label><select class="mk-inp" id="gn-f-type">${TYPE_KEYS.map(k => `<option value="${k}"${(ex ? ex.type : 'kalash') === k ? ' selected' : ''}>${TYPES[k]}</option>`).join('')}</select></div>
       <div class="mk-field"><label for="gn-f-holder">اسم حامل البندقية</label><input class="mk-inp" id="gn-f-holder" list="gn-holder-dl" placeholder="فارغ = في المخزن" value="${f('holder')}"><datalist id="gn-holder-dl">${[...new Set([...guns.map(g => g.holder), ...ops.map(o => o.to), ...ops.map(o => o.from)].filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
+      <div class="mk-field"><label for="gn-f-htitle">المسمى الوظيفي لحامل البندقية</label><input class="mk-inp" id="gn-f-htitle" list="gn-title-dl" placeholder="مثال: حارس، رقيب، ضابط مناوب" value="${f('holderTitle')}"><datalist id="gn-title-dl">${titleOptions()}</datalist></div>
+      <div class="mk-field"><label for="gn-f-country">بلد صنع البندقية</label><input class="mk-inp" id="gn-f-country" list="gn-country-dl" placeholder="مثال: روسيا" value="${f('country')}"><datalist id="gn-country-dl">${[...new Set(['روسيا', 'الصين', 'بلغاريا', 'رومانيا', 'مصر', 'النمسا', 'ألمانيا', 'الولايات المتحدة', ...guns.map(g => g.country)].filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
       <div class="mk-field"><label for="gn-f-rounds">عدد الطلقات المسجلة</label><input class="mk-inp num" id="gn-f-rounds" inputmode="numeric" placeholder="0" value="${ex ? (ex.rounds ?? 0) : ''}"></div>
       <div class="mk-field"><label for="gn-f-status">حالة السجل</label><select class="mk-inp" id="gn-f-status">${STATUS_KEYS.map(k => `<option value="${k}"${(ex ? ex.status : 'store') === k ? ' selected' : ''}>${STATUS[k].label}</option>`).join('')}</select></div>
       <div class="mk-field"><label for="gn-f-by">اسم المستخدم</label><input class="mk-inp" id="gn-f-by" placeholder="اسمك" value="${esc(settings.lastBy)}"></div>
@@ -366,10 +369,10 @@ function openGunForm(id){
     if (rounds == null || rounds < 0) return markInvalid(q('#gn-f-rounds'), 'عدد الطلقات غير صحيح', 'اكتب رقماً صحيحاً موجباً أو ٠.');
     if (status === 'issued' && !holder) return markInvalid(q('#gn-f-holder'), 'اسم الحامل مطلوب', 'البندقية «مسلّمة» لازم يكون لها حامل. أو غيّر الحالة إلى «في المخزن».');
     const by = val('#gn-f-by'); if (by) settings.lastBy = by;
-    const data = { number, type, holder: status === 'store' ? '' : holder, rounds, status, notes:val('#gn-f-notes') };
+    const data = { number, type, country:val('#gn-f-country'), holder: status === 'store' ? '' : holder, holderTitle: status === 'store' ? '' : val('#gn-f-htitle'), rounds, status, notes:val('#gn-f-notes') };
     const now = new Date().toISOString();
     if (ex){
-      const L = { number:'الرقم', type:'النوع', holder:'الحامل', rounds:'الطلقات', status:'الحالة', notes:'الملاحظات' };
+      const L = { number:'الرقم', type:'النوع', country:'بلد الصنع', holder:'الحامل', holderTitle:'المسمى الوظيفي', rounds:'الطلقات', status:'الحالة', notes:'الملاحظات' };
       const show = (k, v) => k === 'type' ? typeLabel(v) : k === 'status' ? STATUS[v]?.label : v;
       const changes = Object.keys(L).filter(k => String(ex[k] ?? '') !== String(data[k] ?? '')).map(k => k === 'notes' ? L[k] : `${L[k]}: ${show(k, ex[k]) || '—'} ← ${show(k, data[k]) || '—'}`);
       if (photoChanged){ if (ex.photo && (!photo || photo.key !== ex.photo.key)) attDel(ex.photo.key).catch(() => {}); ex.photo = photo; changes.push('الصورة'); }
@@ -382,9 +385,16 @@ function openGunForm(id){
       const g = { id:newId('gun'), no:nextNo(guns), ...data, photo, archived:false, log:[], createdAt:now, updatedAt:now, by };
       logEvent(g, `إضافة البندقية — ${typeLabel(type)}، ${num(rounds)} طلقة${g.holder ? '، بعهدة ' + g.holder : ''}`, by);
       guns.push(g); flashId = g.id;
+      // مضافة ومسلّمة لحاملها ← عملية تسليم تلقائية حتى يطابق السجل حالة البندقية
+      if (g.status === 'issued'){
+        const no = nextNo(ops);
+        ops.push({ id:newId('op'), no, code:opCode(no), gunId:g.id, gSnap:{ number:g.number, type:g.type }, kind:'issue', from: by || 'المخزن', to:g.holder, toTitle:g.holderTitle || '',
+          at:nowLocal(), rounds, prevRounds:rounds, notes:'تسليم عند إضافة البندقية', by, auto:true, statusBefore:'store', holderBefore:'', statusAfter:'issued', holderAfter:g.holder, createdAt:now });
+        logEvent(g, `تسليم ${opCode(no)} تلقائي عند الإضافة ← ${g.holder}`, by);
+      }
       save(); sheet.close();
       if (view !== 'list') showView('list', true); else render();
-      notify({ type:'success', title:`تمت إضافة البندقية ${number}`, msg:`${typeLabel(type)} — ${STATUS[status].label}.`, page:'guns', duration:7000,
+      notify({ type:'success', title:`تمت إضافة البندقية ${number}`, msg:`${typeLabel(type)} — ${STATUS[status].label}${g.status === 'issued' ? '. سُجّل تسليمها لـ' + g.holder + ' في سجل التسليم والاستلام' : ''}.`, page:'guns', duration:7000,
         action: status === 'store' ? { label:'تسليمها لحامل', fn:() => openOpForm(g.id, 'issue') } : { label:'عرض التفاصيل', fn:() => openDetails(g.id) } });
     }
   };
@@ -408,6 +418,7 @@ function openOpForm(gunId, kind){
       <div class="mk-field wide2"><label for="gn-o-gun">البندقية <i>*</i></label><select class="mk-inp" id="gn-o-gun">${g0 && eligible(g0) ? '' : '<option value="">— اختر البندقية —</option>'}${opts}</select></div>
       <div class="mk-field"><label for="gn-o-from">التسليم من (الشخص المسلِّم) <i>*</i></label><input class="mk-inp" id="gn-o-from" list="gn-names-dl"></div>
       <div class="mk-field"><label for="gn-o-to">الاستلام بواسطة (الشخص المستلم) <i>*</i></label><input class="mk-inp" id="gn-o-to" list="gn-names-dl"><datalist id="gn-names-dl">${[...new Set([...guns.map(g => g.holder), ...ops.map(o => o.to), ...ops.map(o => o.from), settings.lastBy].filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
+      <div class="mk-field" id="gn-o-title-f"${kind === 'issue' ? '' : ' hidden'}><label for="gn-o-title">المسمى الوظيفي للمستلم</label><input class="mk-inp" id="gn-o-title" list="gn-otitle-dl" placeholder="مثال: حارس"><datalist id="gn-otitle-dl">${titleOptions()}</datalist></div>
       <div class="mk-field"><label for="gn-o-at">تاريخ ووقت العملية <i>*</i></label><input class="mk-inp" type="datetime-local" id="gn-o-at" value="${nowLocal()}"></div>
       <div class="mk-field"><label for="gn-o-rounds">عدد الطلقات <i>*</i></label><input class="mk-inp num" id="gn-o-rounds" inputmode="numeric"></div>
       <div class="mk-field"><label for="gn-o-by">اسم المستخدم المسجِّل</label><input class="mk-inp" id="gn-o-by" value="${esc(settings.lastBy)}"></div>
@@ -451,10 +462,12 @@ function openOpForm(gunId, kind){
     const by = val('#gn-o-by'); if (by) settings.lastBy = by;
     const now = new Date().toISOString();
     const before = { status:g.status, holder:g.holder || '', rounds:+g.rounds || 0 };
-    const op = { id:newId('op'), no:nextNo(ops), code:opCode(nextNo(ops)), gunId:g.id, gSnap:{ number:g.number, type:g.type }, kind, from, to, at, rounds, prevRounds:before.rounds,
+    const toTitle = kind === 'issue' ? val('#gn-o-title') : '';
+    const op = { id:newId('op'), no:nextNo(ops), code:opCode(nextNo(ops)), gunId:g.id, gSnap:{ number:g.number, type:g.type }, kind, from, to, toTitle, at, rounds, prevRounds:before.rounds,
       notes:val('#gn-o-notes'), by, statusBefore:before.status, holderBefore:before.holder, createdAt:now };
     g.status = kind === 'issue' ? 'issued' : 'store';
     g.holder = kind === 'issue' ? to : '';
+    g.holderTitle = toTitle;
     g.rounds = rounds; g.updatedAt = now;
     op.statusAfter = g.status; op.holderAfter = g.holder;
     ops.push(op);
@@ -484,7 +497,7 @@ function opRows(list){
     return `<tr class="${o.id === flashId ? 'row-new' : ''}" onclick="GN.openOp('${o.id}')">
     <td><span class="pill ${o.kind === 'issue' ? 'info' : 'ok'}">${KIND[o.kind]}</span><small class="gn-sub num">${ltr(o.code)}</small></td>
     <td class="num"><b>${ltr(o.gSnap?.number)}</b>${gone ? '<small class="gn-sub">محذوفة</small>' : ''}</td><td>${esc(typeLabel(o.gSnap?.type))}</td>
-    <td>${esc(o.from)}</td><td>${esc(o.to)}</td><td class="num">${fmtDT(o.at)}</td><td class="num">${opRoundsCell(o)}</td>
+    <td>${esc(o.from)}</td><td>${esc(o.to)}${o.toTitle ? `<small class="gn-sub">${esc(o.toTitle)}</small>` : ''}</td><td class="num">${fmtDT(o.at)}</td><td class="num">${opRoundsCell(o)}</td>
     <td class="gn-notes-cell">${esc(o.notes) || '<span class="muted">—</span>'}</td><td>${esc(o.by) || '—'}</td></tr>`; }).join('');
 }
 function renderOps(){
@@ -500,7 +513,7 @@ function openOp(id){
   const g = gById(o.gunId);
   const sheet = App.sheet(`<div class="mk-form-head">${gIco(40)}<div><h3>${KIND[o.kind]} ${esc(o.code)}</h3><p>البندقية ${ltr(o.gSnap?.number)} — ${esc(typeLabel(o.gSnap?.type))}${g ? '' : ' (محذوفة من السجلات)'}</p></div></div>
     <div class="gn-detail">
-      <div><small>التسليم من</small><b>${esc(o.from)}</b></div><div><small>الاستلام بواسطة</small><b>${esc(o.to)}</b></div>
+      <div><small>التسليم من</small><b>${esc(o.from)}</b></div><div><small>الاستلام بواسطة</small><b>${esc(o.to)}${o.toTitle ? ` <span class="muted">(${esc(o.toTitle)})</span>` : ''}</b></div>
       <div><small>التاريخ والوقت</small><b class="num">${fmtDT(o.at)}</b></div><div><small>عدد الطلقات</small><b class="num">${opRoundsCell(o)}</b></div>
       <div><small>الحالة قبل ← بعد</small><b>${STATUS[o.statusBefore]?.label || '—'} ← ${STATUS[o.statusAfter]?.label || '—'}</b></div><div><small>سجّلها</small><b>${esc(o.by) || '—'}</b></div>
     </div>${o.notes ? `<div class="gn-notes"><small>ملاحظات إدارية</small><p>${esc(o.notes)}</p></div>` : ''}
@@ -522,7 +535,8 @@ function openDetails(id){
       <div class="grow"><h3 class="num">${ltr(g.number)}</h3><p>${esc(typeLabel(g.type))}</p><div class="gn-badges">${g.archived ? '<span class="pill">مؤرشفة</span>' : statusPill(g.status)}</div></div>
     </div>
     <div class="gn-detail">
-      <div><small>اسم الحامل</small><b>${esc(g.holder) || '— (في المخزن)'}</b></div><div><small>عدد الطلقات المسجلة</small><b class="num">${num(g.rounds)}</b></div>
+      <div><small>اسم الحامل</small><b>${esc(g.holder) || '— (في المخزن)'}</b></div><div><small>المسمى الوظيفي</small><b>${esc(g.holderTitle) || '—'}</b></div>
+      <div><small>بلد الصنع</small><b>${esc(g.country) || '—'}</b></div><div><small>عدد الطلقات المسجلة</small><b class="num">${num(g.rounds)}</b></div>
       <div><small>عدد العمليات</small><b class="num">${num(list.length)}</b></div><div><small>آخر عملية</small><b class="num">${list[0] ? KIND[list[0].kind] + ' — ' + fmtDT(list[0].at) : '—'}</b></div>
       <div><small>تاريخ الإضافة</small><b class="num">${fmtDate((g.createdAt || '').slice(0, 10))}</b></div><div><small>أضافها</small><b>${esc(g.by) || '—'}</b></div>
     </div>${g.notes ? `<div class="gn-notes"><small>ملاحظات</small><p>${esc(g.notes)}</p></div>` : ''}
@@ -560,17 +574,20 @@ async function toggleArchive(id){
   notify({ type:'success', title: g.archived ? 'تمت أرشفة البندقية' : 'تمت استعادة البندقية', msg:g.number, page:'guns', duration:8000,
     action:{ label:'تراجع', fn:() => { g.archived = was; logEvent(g, 'تراجع'); save(); render(); notify({ type:'info', title:'تم التراجع', log:false }); } } });
 }
+// الحذف النهائي يزيل البندقية وكل عملياتها من السجل حتى لا يبقى أثر يسبب لبساً (للإخفاء المؤقت: «أرشفة»)
 async function deleteGun(id){
   const g = gById(id); if (!g) return;
-  const n = ops.filter(o => o.gunId === g.id).length;
+  const mine = ops.filter(o => o.gunId === g.id), n = mine.length;
   const ok = await confirmD({ title:`حذف البندقية ${g.number} نهائياً؟`, danger:true, okText:'حذف نهائي', cancelText:'رجوع',
-    msg: n ? `لها ${num(n)} عملية تسليم واستلام — تبقى كلها في السجل برقم البندقية ونوعها. إذا بدك تخفيها فقط استعمل «أرشفة».` : 'السجل يُحذف من الجدول. تقدر تتراجع مباشرة بعد الحذف.' });
+    msg: `تُحذف البندقية${n ? ` ومعها ${num(n)} عملية تسليم واستلام من السجل` : ''} ولا تظهر بعدها في أي جدول أو تقرير. إذا بدك تخفيها فقط استعمل «أرشفة». تقدر تتراجع مباشرة بعد الحذف.` });
   if (!ok) return;
-  const idx = guns.indexOf(g);
+  const idx = guns.indexOf(g), prevOps = ops.slice();
   guns.splice(idx, 1);
+  ops = ops.filter(o => o.gunId !== g.id);
+  if (g.photo) urlCache.delete(g.photo.key);
   save(); render();
-  notify({ type:'success', title:'تم حذف البندقية', msg:`${g.number}${n ? ` — عملياتها (${num(n)}) باقية في السجل.` : ''}`, page:'guns', duration:9000,
-    action:{ label:'تراجع', fn:() => { guns.splice(idx, 0, g); save(); render(); notify({ type:'info', title:'تمت استعادة البندقية', log:false }); } } });
+  notify({ type:'success', title:'تم حذف البندقية نهائياً', msg:`${g.number}${n ? ` — وحُذفت عملياتها (${num(n)}) من السجل.` : ''}`, page:'guns', duration:9000,
+    action:{ label:'تراجع', fn:() => { guns.splice(idx, 0, g); ops = prevOps; save(); render(); notify({ type:'info', title:'تمت استعادة البندقية وعملياتها', log:false }); } } });
 }
 
 /* ---------- التقارير ---------- */
@@ -590,15 +607,15 @@ function renderRepView(){
 const T = { no:{ h:'رقم البندقية', t:'ltr' } };
 function buildReport(kind, f){
   const per = f.from || f.to ? `الفترة: ${f.from ? fmtDate(f.from) : 'البداية'} ← ${f.to ? fmtDate(f.to) : 'اليوم'}` : 'كل الفترات';
-  const opCols = [{ h:'العملية', t:'text' }, { h:'رقم العملية', t:'ltr' }, T.no, { h:'نوع البندقية', t:'text' }, { h:'التسليم من', t:'text' }, { h:'الاستلام بواسطة', t:'text' }, { h:'التاريخ والوقت', t:'dt' }, { h:'الطلقات', t:'num' }, { h:'ملاحظات إدارية', t:'text' }, { h:'سجّلها', t:'text' }];
-  const opRow = o => [KIND[o.kind], o.code, o.gSnap?.number, typeLabel(o.gSnap?.type), o.from, o.to, o.at, o.rounds, o.notes || '', o.by || ''];
+  const opCols = [{ h:'العملية', t:'text' }, { h:'رقم العملية', t:'ltr' }, T.no, { h:'نوع البندقية', t:'text' }, { h:'التسليم من', t:'text' }, { h:'الاستلام بواسطة', t:'text' }, { h:'المسمى الوظيفي للمستلم', t:'text' }, { h:'التاريخ والوقت', t:'dt' }, { h:'الطلقات', t:'num' }, { h:'ملاحظات إدارية', t:'text' }, { h:'سجّلها', t:'text' }];
+  const opRow = o => [KIND[o.kind], o.code, o.gSnap?.number, typeLabel(o.gSnap?.type), o.from, o.to, o.toTitle || '', o.at, o.rounds, o.notes || '', o.by || ''];
   if (kind === 'list'){
     const list = filteredGuns({ q:f.q, type:f.type, status:f.status, archived:false }).concat(f.archived ? filteredGuns({ q:f.q, type:f.type, status:f.status, archived:true }) : []);
     const sub = [f.q ? `بحث: «${f.q}»` : '', f.type ? TYPES[f.type] : '', f.status ? STATUS[f.status].label : ''].filter(Boolean).join(' · ') || 'كل البنادق';
     return { title:'تقرير جدول البنادق', sub, kpis:[['عدد السجلات', list.length, 'num'], ...TYPE_KEYS.map(k => [TYPES[k], list.filter(g => g.type === k).length, 'num']), ['إجمالي الطلقات', list.reduce((s, g) => s + (+g.rounds || 0), 0), 'num'], ...STATUS_KEYS.map(k => [STATUS[k].label, list.filter(g => g.status === k).length, 'num'])],
-      sections:[{ title:'البنادق', cols:[T.no, { h:'اسم الحامل', t:'text' }, { h:'النوع', t:'text' }, { h:'عدد الطلقات', t:'num' }, { h:'حالة السجل', t:'text' }, { h:'آخر عملية', t:'dt' }],
-        rows:list.map(g => { const l = gunOps(g.id)[0]; return [g.number, g.holder || '', typeLabel(g.type), +g.rounds || 0, STATUS[g.status]?.label + (g.archived ? ' (مؤرشفة)' : ''), l ? l.at : '']; }),
-        foot:['الإجمالي', '', '', list.reduce((s, g) => s + (+g.rounds || 0), 0), '', ''] }] };
+      sections:[{ title:'البنادق', cols:[T.no, { h:'اسم الحامل', t:'text' }, { h:'المسمى الوظيفي', t:'text' }, { h:'النوع', t:'text' }, { h:'بلد الصنع', t:'text' }, { h:'عدد الطلقات', t:'num' }, { h:'حالة السجل', t:'text' }, { h:'آخر عملية', t:'dt' }],
+        rows:list.map(g => { const l = gunOps(g.id)[0]; return [g.number, g.holder || '', g.holderTitle || '', typeLabel(g.type), g.country || '', +g.rounds || 0, STATUS[g.status]?.label + (g.archived ? ' (مؤرشفة)' : ''), l ? l.at : '']; }),
+        foot:['الإجمالي', '', '', '', '', list.reduce((s, g) => s + (+g.rounds || 0), 0), '', ''] }] };
   }
   if (kind === 'ops'){
     const list = ops.filter(o => opMatches(o, { q:f.q, kind:f.kind, gun:f.gun, from:f.from, to:f.to })).sort(byAtDesc);
@@ -610,7 +627,7 @@ function buildReport(kind, f){
     const list = ops.filter(o => opMatches(o, { kind:f.kind, gun:g.id, from:f.from, to:f.to })).sort(byAtDesc);
     return { title:`حركة البندقية ${g.number}`, sub:per, kpis:[['عدد العمليات', list.length, 'num'], ['الطلقات الحالية', +g.rounds || 0, 'num']],
       sections:[
-        { title:'بيانات البندقية', cols:[{ h:'البند', t:'text' }, { h:'القيمة', t:'text' }], rows:[['رقم البندقية', g.number], ['النوع', typeLabel(g.type)], ['اسم الحامل', g.holder || 'في المخزن'], ['حالة السجل', STATUS[g.status]?.label + (g.archived ? ' (مؤرشفة)' : '')], ['عدد الطلقات المسجلة', String(+g.rounds || 0)]] },
+        { title:'بيانات البندقية', cols:[{ h:'البند', t:'text' }, { h:'القيمة', t:'text' }], rows:[['رقم البندقية', g.number], ['النوع', typeLabel(g.type)], ['بلد الصنع', g.country || '—'], ['اسم الحامل', g.holder || 'في المخزن'], ['المسمى الوظيفي', g.holderTitle || '—'], ['حالة السجل', STATUS[g.status]?.label + (g.archived ? ' (مؤرشفة)' : '')], ['عدد الطلقات المسجلة', String(+g.rounds || 0)]] },
         { title:'تاريخ الحركة', cols:opCols, rows:list.map(opRow) }] };
   }
   return { error:'تقرير غير معروف' };
@@ -712,7 +729,7 @@ function printOp(id){
   const cell = (l, v) => `<div><small>${l}</small><b>${v || '—'}</b></div>`;
   const body = `<h1>سند ${KIND[o.kind]} بندقية</h1><div class="sub">رقم العملية ${esc(o.code)} — ${fmtDT(o.at)}</div>
     <div class="grid">${cell('رقم البندقية', ltr(o.gSnap?.number))}${cell('نوع البندقية', esc(typeLabel(o.gSnap?.type)))}${cell('نوع العملية', KIND[o.kind])}
-      ${cell('التسليم من', esc(o.from))}${cell('الاستلام بواسطة', esc(o.to))}${cell('عدد الطلقات', num(o.rounds))}
+      ${cell('التسليم من', esc(o.from))}${cell('الاستلام بواسطة', esc(o.to) + (o.toTitle ? ' — ' + esc(o.toTitle) : ''))}${cell('عدد الطلقات', num(o.rounds))}
       ${cell('الحالة بعد العملية', STATUS[o.statusAfter]?.label)}${cell('سجّلها', esc(o.by))}${cell('ملاحظات إدارية', esc(o.notes))}</div>
     <p style="margin-top:22px;font-size:.9rem">أقرّ أنا الموقّع أدناه ب${o.kind === 'issue' ? 'استلام' : 'تسليم'} البندقية الموضحة أعلاه مع عدد الطلقات المذكور بحالة سليمة.</p>
     <div class="sig"><div class="s">المسلِّم: ${esc(o.from)}</div><div class="s">المستلم: ${esc(o.to)}</div><div class="s">أمين المخزن</div></div>`;

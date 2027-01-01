@@ -1,6 +1,6 @@
 {
   "name": "unified-admin-system",
-  "version": "2.20.0",
+  "version": "2.21.0",
   "private": true,
   "description": "النظام الإداري الموحّد — تطبيق PWA أوفلاين يجمع تسع وحدات إدارية",
   "scripts": {
